@@ -1,0 +1,6 @@
+-r requirements.txt
+maturin>=1.9,<2
+mpmath==1.4.1
+pytest==9.2.0
+ruff==0.17.8
+scipy==1.18.1

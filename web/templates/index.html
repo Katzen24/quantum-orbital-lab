@@ -1,0 +1,248 @@
+{% macro slider(id, label, hint=None, low=None, high=None, step=None) -%}
+<div class="slider">
+  <label for="{{ id }}">{{ label }}</label>
+  <input type="range" id="{{ id }}-range" aria-label="{{ label | striptags }} slider"{% if low is not none %} min="{{ low }}" max="{{ high }}"{% endif %}{% if step %} step="{{ step }}"{% endif %}>
+  <input type="number" id="{{ id }}"{% if low is not none %} min="{{ low }}" max="{{ high }}"{% endif %}{% if step %} step="{{ step }}"{% endif %}>
+  {% if hint %}<p class="hint" id="{{ hint }}"></p>{% endif %}
+</div>
+{%- endmacro %}
+{% macro choice(label, bind, options, id=None, number=False) -%}
+<label class="field">{{ label }}<select data-bind="{{ bind }}"{% if id %} id="{{ id }}"{% endif %}{% if number %} data-type="number"{% endif %}>{% for value, text in options %}<option value="{{ value }}">{{ text }}</option>{% endfor %}</select></label>
+{%- endmacro %}
+{% macro check(label, bind) -%}
+<label class="check"><input type="checkbox" data-bind="{{ bind }}"> {{ label }}</label>
+{%- endmacro %}
+{% set amounts = [("15000", "15,000"), ("60000", "60,000"), ("150000", "150,000"), ("400000", "400,000")] %}
+<!doctype html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="google" content="notranslate">
+<meta name="theme-color" content="#0b0f18">
+<title>Quantum Orbital Lab</title>
+<link rel="icon" href="{{ url_for('static', filename='icon.svg') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/katex/katex.min.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body data-mode="harmonics" data-tab="controls" data-compare="false" data-learning="false" data-busy="true">
+<header class="bar">
+  <h1>Quantum Orbital Lab</h1>
+  <nav class="modes" aria-label="Simulation">
+    <button type="button" data-mode="harmonics">Harmonics</button>
+    <button type="button" data-mode="hydrogen">Hydrogen</button>
+    <button type="button" data-mode="atoms">Atoms</button>
+  </nav>
+  <div class="actions">
+    <button type="button" id="learn">Learn</button>
+    <button type="button" id="compare">Compare</button>
+    <button type="button" id="share">Share</button>
+    <button type="button" id="export">Export</button>
+    <button type="button" id="agents">Agents</button>
+    <button type="button" id="accuracy">Accuracy</button>
+    <select id="language" aria-label="Language"><option value="en">English</option><option value="es">Español</option></select>
+  </div>
+</header>
+
+<main>
+  <div id="viewports"></div>
+  <div id="tabs" role="tablist" aria-label="Panel">
+    <button type="button" role="tab" data-tab="explain">Explanation</button>
+    <button type="button" role="tab" data-tab="controls">Controls</button>
+    <button type="button" role="tab" data-tab="plots">Plots</button>
+  </div>
+  <section id="plots" data-panel="plots" aria-label="Section and distribution"></section>
+
+  <aside class="controls" data-panel="controls" aria-label="Controls">
+    <section id="versus">
+      <div id="sides" class="segmented"><button type="button" data-side="0">Left view</button><button type="button" data-side="1">Right view</button></div>
+      <p class="hint">The controls change the view you choose here, or the one you touch.</p>
+      <label class="check"><input type="checkbox" id="same-scale"> Draw both at the same scale</label>
+    </section>
+
+    <section data-for="harmonics">
+      <h2>Famous shapes</h2>
+      <div class="examples" data-mode="harmonics"></div>
+      <h2>Build your own</h2>
+      <div class="segmented" data-bind="harmonics.view"><button type="button" data-value="single">One shape</button><button type="button" data-value="table">All up to l</button></div>
+      <div data-when="harmonics.view=single">
+        {{ slider("h-l", "Degree <i>l</i>" | safe, "hint-l", 0, 20) }}
+        {{ slider("h-m", "Order <i>m</i>" | safe, "hint-m", 0, 0) }}
+        <ul id="terms" class="terms"></ul>
+        <button type="button" id="add-term">Add another harmonic to the mix</button>
+      </div>
+      <div data-when="harmonics.view=table">{{ slider("h-rows", "Highest <i>l</i>" | safe, None, 1, 6) }}</div>
+      <h2>Drawing</h2>
+      {{ choice("Shape", "harmonics.shape", [("lobes", "Lobes: distance is strength"), ("relief", "Bumps on a ball"), ("sphere", "Paint on a ball")]) }}
+      <div data-when="harmonics.shape=relief">
+        {{ slider("h-relief", "Bump height", None, 0.05, 0.9, 0.05) }}
+        {{ check("Vibrate like a drum", "harmonics.oscillate") }}
+      </div>
+      {{ choice("Colour", "harmonics.colour", [("sign", "By sign"), ("value", "By value"), ("phase", "By phase")], "colour") }}
+      <details class="more"><summary>More options</summary>
+        {{ choice("Form", "harmonics.basis", [("real", "Real"), ("complex", "Complex")]) }}
+        {{ choice("Quantity", "harmonics.part", [("real", "Value"), ("imaginary", "Imaginary part"), ("magnitude", "Magnitude"), ("density", "Magnitude squared")], "part") }}
+        {{ choice("Mesh", "harmonics.detail", [("48", "Coarse"), ("96", "Normal"), ("192", "Fine"), ("384", "Very fine")], None, True) }}
+        {{ check("Show the mesh lines", "harmonics.wireframe") }}
+      </details>
+    </section>
+
+    <section data-for="hydrogen">
+      <h2>Famous orbitals</h2>
+      <div class="examples" data-mode="hydrogen"></div>
+      <h2>Choose the state</h2>
+      {{ slider("y-n", "Level <i>n</i>" | safe, "hint-n", 1, 12) }}
+      {{ slider("y-l", "Shape <i>l</i>" | safe, "hint-hl", 0, 11) }}
+      {{ slider("y-m", "Direction <i>m</i>" | safe, "hint-hm", 0, 0) }}
+      <h2>Drawing</h2>
+      <div class="segmented" data-bind="hydrogen.view"><button type="button" data-value="cloud">Cloud of dots</button><button type="button" data-value="surface">Surface</button></div>
+      <div data-when="hydrogen.view=cloud"><button type="button" class="replay">Measure one by one</button></div>
+      <div data-when="hydrogen.view=surface">{{ slider("y-p", "Chance of being inside, %", None, 10, 95, 5) }}</div>
+      {{ check("Cut it open", "hydrogen.cut") }}
+      <details class="more"><summary>More options</summary>
+        {{ choice("Form", "hydrogen.basis", [("real", "Real, colour is sign"), ("complex", "Complex, colour is phase")]) }}
+        {{ choice("Dots", "hydrogen.points", amounts, None, True) }}
+        {{ slider("y-z", "Protons in the nucleus", "hint-z", 1, 20) }}
+      </details>
+    </section>
+
+    <section data-for="atoms">
+      <h2>Element</h2>
+      <div class="element-row">
+        <button type="button" id="previous-element" aria-label="Previous element">&#8249;</button>
+        <button type="button" id="open-table" class="element"><b></b><span></span><small></small></button>
+        <button type="button" id="next-element" aria-label="Next element">&#8250;</button>
+      </div>
+      <div id="mini-table"></div>
+      <p class="key"><i class="mark ok"></i>Reliable <i class="mark caution"></i>Caution <i class="mark unreliable"></i>Likely wrong</p>
+      <button type="button" id="large-table">Open the large periodic table</button>
+      <h2>Famous atoms</h2>
+      <div class="examples" data-mode="atoms"></div>
+      <h2>Drawing</h2>
+      <label class="field">Show<select id="atom-target"></select></label>
+      <div data-when="atoms.whole=true">
+        {{ choice("Colour", "atoms.colour", [("shell", "By shell"), ("type", "By type: s, p, d, f")]) }}
+        {{ check("Enlarge the inner shells", "atoms.stretch") }}
+      </div>
+      <div data-when="atoms.whole=false">
+        {{ slider("a-m", "Direction <i>m</i>" | safe, None, 0, 0) }}
+        <div class="segmented" data-bind="atoms.view"><button type="button" data-value="cloud">Cloud of dots</button><button type="button" data-value="surface">Surface</button></div>
+      </div>
+      {{ check("Cut it open", "atoms.cut") }}
+      <button type="button" class="replay">Measure one by one</button>
+      <details class="more"><summary>More options</summary>
+        {{ choice("Method", "atoms.model", [("scf", "Self-consistent field"), ("slater", "Slater's rules")]) }}
+        <div data-when="atoms.whole=true">{{ choice("Outer", "atoms.filling", [("averaged", "Averaged over directions"), ("orbitals", "Separate orbitals, Hund's rule")]) }}</div>
+        {{ choice("Dots", "atoms.points", amounts, None, True) }}
+      </details>
+    </section>
+
+    <section>
+      <h2>View</h2>
+      {{ choice("Colours", "view.palette", [("blue-amber", "Blue and amber"), ("blue-coral", "Blue and coral"), ("teal-orange", "Teal and orange")]) }}
+      {{ choice("2D cut", "view.plane", [("auto", "Best for this shape"), ("xz", "Through x and z"), ("yz", "Through y and z"), ("xy", "Horizontal, x and y")]) }}
+      {{ check("Turn slowly", "view.spin") }}
+      {{ check("Axes", "view.axes") }}
+      <button type="button" id="reset-view">Reset the camera</button>
+    </section>
+  </aside>
+
+  <aside class="reading" data-panel="explain" aria-label="Explanation">
+    <div id="lesson" aria-live="polite"></div>
+    <div id="versus-table"></div>
+    <div id="explanation"></div>
+  </aside>
+</main>
+
+<div id="agent-note" role="status" hidden><b>Agent</b><span></span></div>
+
+<dialog id="table-dialog" aria-label="Periodic table">
+  <div class="dialog-head"><h2>Choose an element</h2><button type="button" class="close">Close</button></div>
+  <div class="scroller"><div id="periodic"></div></div>
+  <p class="key"><i class="mark ok"></i>Reliable for this model <i class="mark caution"></i>With caution, from Z = 43 <i class="mark unreliable"></i>Probably wrong, from Z = 58</p>
+</dialog>
+
+<dialog id="share-dialog" aria-label="Share">
+  <div class="dialog-head"><h2>Share this view</h2><button type="button" class="close">Close</button></div>
+  <div id="share-ready">
+    <p>Scan the code with a phone on the same Wi-Fi, or send the link. It opens exactly what you see.</p>
+    <figure class="code"><img id="share-code" alt="QR code of the link" width="220" height="220"></figure>
+    <div class="copy-row"><input id="share-link" readonly aria-label="Link"><button type="button" id="share-copy" class="primary">Copy</button></div>
+    <p class="hint" id="share-name-note">This link uses the name of your computer. If a phone does not open it, write the IPv4 address below.</p>
+  </div>
+  <p id="share-searching" class="hint" role="status">Looking for the address of this computer</p>
+  <details class="more" id="share-help"><summary>The phone does not open it</summary>
+    <ul class="tools">
+      <li>Both devices must use the same Wi-Fi, not a guest network or mobile data.</li>
+      <li>If Windows asks, allow Docker or Python on private networks.</li>
+      <li>This program must keep running on this computer.</li>
+      <li>If the link does not start with the IPv4 address of your Wi-Fi, write that address below.</li>
+    </ul>
+  </details>
+  <div id="share-address">
+    <p id="share-missing">One number is missing: the address of this computer, which Docker hides from the page. Write it once and the code appears.</p>
+    <label for="share-host">IPv4 address of this computer</label>
+    <div class="copy-row"><input id="share-host" type="text" inputmode="decimal" placeholder="192.168.1.20" autocomplete="off" spellcheck="false"><button type="button" id="share-use">Use it</button></div>
+    <p class="hint">In Windows: Settings, Network and internet, Wi-Fi, properties of your network, IPv4 address. You only do this once.</p>
+    <p class="hint" id="share-check" role="status"></p>
+  </div>
+  <p class="notice">Anyone on this network can open the page while the program runs. There is no password, but they can only look and compute.</p>
+</dialog>
+
+<dialog id="export-dialog" aria-label="Export">
+  <div class="dialog-head"><h2>Export this view</h2><button type="button" class="close">Close</button></div>
+  <h3>Image</h3>
+  <div class="choices">
+    <button type="button" data-image="dark"><b>PNG</b><small>As on screen, at three times the size</small></button>
+    <button type="button" data-image="transparent"><b>Transparent PNG</b><small>For slides and documents</small></button>
+  </div>
+  <h3>3D model</h3>
+  <div class="choices">
+    <button type="button" data-model="glb"><b>GLB</b><small>With colours, for Blender or the web</small></button>
+    <button type="button" data-model="stl"><b>STL</b><small>For 3D printing, without colours</small></button>
+  </div>
+  <label class="field">STL size, mm<input type="number" id="print-size" value="80" min="5" max="1000"></label>
+  <p class="notice" id="no-model" hidden></p>
+  <p class="notice" id="export-problem" role="alert"></p>
+</dialog>
+
+<dialog id="agents-dialog" aria-label="Agents">
+  <div class="dialog-head"><h2>Let an AI agent use the lab</h2><button type="button" class="close">Close</button></div>
+  <p>This project includes an MCP server, the standard way to give tools to an agent. Connect it and ask, for example: “show me why gold is less reliable than silver”. The agent computes with the same engine, reads the numbers and moves this page.</p>
+  <p>It runs on this computer, needs no API key, and can only read and compute. It has no access to your files.</p>
+  <h3>Claude Code</h3>
+  <div class="copy-block"><pre id="code-command">claude mcp add quantum-orbital-lab -- docker exec -i quantum-orbital-lab python -m agent</pre><button type="button" data-copy="code-command">Copy</button></div>
+  <h3>Claude Desktop</h3>
+  <p class="hint">Settings, Developer, Edit Config. Save, quit Claude fully and open it again.</p>
+  <div class="copy-block"><pre id="desktop-config">{
+  "mcpServers": {
+    "quantum-orbital-lab": {
+      "command": "docker",
+      "args": ["exec", "-i", "quantum-orbital-lab", "python", "-m", "agent"]
+    }
+  }
+}</pre><button type="button" data-copy="desktop-config">Copy</button></div>
+  <p class="hint">Both need the Docker container of this project running. The README has the version without Docker.</p>
+  <h3>What it can do</h3>
+  <ul class="tools">
+    <li><code>draw_harmonic</code> one harmonic or a mix</li>
+    <li><code>draw_hydrogen_orbital</code> any n, l, m up to n = 12</li>
+    <li><code>draw_atom</code> hydrogen to oganesson, with the heavy-nucleus warning</li>
+    <li><code>change_view</code> colours, cut, shape, cloud or surface</li>
+    <li><code>export_image</code> a picture inside the chat</li>
+  </ul>
+  <label class="check"><input type="checkbox" id="follow" checked> Follow the agent: this page shows what it draws</label>
+  <p class="hint" id="agent-last"></p>
+</dialog>
+
+<dialog id="accuracy-dialog" aria-label="Accuracy">
+  <div class="dialog-head"><h2>Accuracy, measured now</h2><button type="button" class="close">Close</button></div>
+  <p>The engine recomputes these checks when the server first gets the request.</p>
+  <div class="scroller"><table id="checks"><thead><tr><th>Part</th><th>Check</th><th>Error</th><th>Limit</th><th>Result</th></tr></thead><tbody></tbody></table></div>
+</dialog>
+
+<script type="application/json" id="boot">{{ boot | tojson }}</script>
+<script src="{{ url_for('static', filename='vendor/katex/katex.min.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

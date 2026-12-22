@@ -1,0 +1,3 @@
+from agent.server import create_server
+
+create_server().run()

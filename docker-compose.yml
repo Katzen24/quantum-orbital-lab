@@ -1,0 +1,19 @@
+services:
+  lab:
+    container_name: quantum-orbital-lab
+    build:
+      context: .
+      target: app
+    ports:
+      - "${BIND_ADDRESS:-0.0.0.0}:${PORT:-8000}:8000"
+    environment:
+      THREADS: ${THREADS:-4}
+      COMPUTER_NAME: ${COMPUTER_NAME:-${COMPUTERNAME:-}}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:${PORT:-8000}}
+    restart: unless-stopped
+
+  test:
+    profiles: ["test"]
+    build:
+      context: .
+      target: test
